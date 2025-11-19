@@ -1,0 +1,11 @@
+Package: containernetworking-vxlan
+Version: 1.0.1
+Maintainer: newsworthy39 <newsworthy39@github.com>
+Architecture: all
+Description: containernetworking vxlan allows the usage of vxlan overlays on ipv6
+Section: utils
+Priority: optional
+Essential: no
+Depends: containerd, iproute2
+Homepage: github.com/newsworthy39/containernetworking-vxlan
+Package-Type: deb

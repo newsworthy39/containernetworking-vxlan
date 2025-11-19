@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# if the command is add, lets do this.
+if [ $CNI_COMMAND == "ADD" ]; then
+	echo "CNI_COMMAND=$CNI_COMMAND CNI_CONTAINERID=$CNI_CONTAINERID CNI_NETNS=$CNI_NETNS CNI_IFNAME=$CNI_IFNAME CNI_PATH=$CNI_PATH" > /tmp/cni-command
+
+	DATA=$(cat -)
+	echo $DATA  > /tmp/test
+
+	mkdir -p /var/run/netns
+	ln -s $CNI_NETNS /var/run/netns/test 
+	INTERFACE_MASTER=$(cat /tmp/test | jq -r .master)
+	INTERFACE_VID=$(cat /tmp/test | jq -r .vxlan_net_id)
+	IPAM_PLUGIN=$(cat /tmp/test | jq -r .ipam.type)
+	
+	ip link add vx${INTERFACE_VID} type vxlan id ${INTERFACE_VID} group ff18::100 dev ${INTERFACE_MASTER} dstport 4789 ttl 10
+	ip link set vx${INTERFACE_VID} netns test
+	ip netns exec test ip link set dev vx${INTERFACE_VID} up
+	ip netns exec test ip link set dev vx${INTERFACE_VID} name $CNI_IFNAME
+	
+	# return e.g { "cniVersion": "1.1.0", "ips": [ { "address": "2a01:4f8:1c17:b00c::400/96", "gateway": "2a01:4f8:1c17:b00c::1" } ], "routes": [ { "dst": "::/0" } ]
+	cat /tmp/test | CNI_COMMAND=$CNI_COMMAND CNI_CONTAINERID=$CNI_CONTAINERID CNI_NETNS=$CNI_NETNS CNI_IFNAME=$CNI_IFNAME CNI_PATH=$CNI_PATH ${CNI_PATH}/${IPAM_PLUGIN} > /tmp/ipam-result
+	
+	JSON_RESULT_ADDRESS=$( cat /tmp/ipam-result | jq -r .ips[].address )
+	JSON_RESULT_GATEWAY=$( cat /tmp/ipam-result | jq -r .ips[].gateway )
+	ip netns exec test ip -6 address add $JSON_RESULT_ADDRESS dev $CNI_IFNAME 
+	
+	rm /var/run/netns/test
+
+	printf '{ "ips": [ { "address": "%s", "gateway": "%s", "interface" : 1 } ], "routes": [ { "dst": "::/0"}], "interfaces": [] }' ${JSON_RESULT_ADDRESS} ${JSON_RESULT_GATEWAY} 
+
+	exit 0
+fi
+
+echo '{ "cniVersion": "1.1.0", "result": "ok" }'

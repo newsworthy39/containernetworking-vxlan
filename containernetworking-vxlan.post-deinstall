@@ -1,0 +1,5 @@
+#!/bin/bash
+
+if [ -L /opt/cni/bin/vxlan6 ]; then
+	rm -f /opt/cni/bin/vxlan6
+fi
